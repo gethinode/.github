@@ -1,0 +1,46 @@
+name: Self-test setup-dart-sass
+on:
+  pull_request:
+    paths:
+      - actions/setup-dart-sass/**
+      - .github/workflows/setup-dart-sass-selftest.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      DART_SASS_VERSION: "1.98.0"
+    steps:
+      - uses: actions/checkout@v7
+      # Runner images drop tools without notice: unzip disappeared from windows-latest in
+      # December 2026. Shadow it with a failing stub so a regression back to unzip fails here
+      # on every image, not only on the newest one.
+      - name: Make unzip unavailable
+        shell: bash
+        run: |
+          stub="$RUNNER_TEMP/no-unzip"
+          mkdir -p "$stub"
+          printf '#!/bin/sh\necho "unzip must not be used" >&2\nexit 127\n' > "$stub/unzip"
+          chmod +x "$stub/unzip"
+          if [ "$RUNNER_OS" == "Windows" ]; then cygpath -w "$stub" >> "$GITHUB_PATH"; else echo "$stub" >> "$GITHUB_PATH"; fi
+      - name: Install Dart Sass
+        uses: ./actions/setup-dart-sass
+        with:
+          version: ${{ env.DART_SASS_VERSION }}
+      # pwsh on every OS: on Windows Dart Sass is a sass.bat launcher, which Git Bash does not
+      # resolve from a bare `sass`, while Hugo (through Go's PATHEXT lookup) and pwsh do.
+      - name: Check the installed version
+        shell: pwsh
+        run: |
+          $version = (sass --version | Out-String).Trim()
+          if ($version -ne $env:DART_SASS_VERSION) {
+            Write-Error "expected Dart Sass $env:DART_SASS_VERSION, got '$version'"
+            exit 1
+          }
+          Write-Output "Dart Sass $version on $env:RUNNER_OS"

@@ -29,6 +29,16 @@ Behavior:
 - `pnpm` (default): enables Corepack, then runs `pnpm install --frozen-lockfile`.
 - `npm`: runs `npm install`.
 
+## `setup-dart-sass` composite action
+
+`actions/setup-dart-sass@v1` downloads a pinned Dart Sass release for the runner's OS and architecture and adds it to `PATH` for later steps. `test.yml` and `lint-build.yml` use it, passing their `dart-sass-version` input.
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `version` | `1.98.0` | Dart Sass release to install, without a leading `v`. |
+
+On Windows the release zip is extracted with the `tar.exe` that ships in `System32`, not `unzip`, which newer runner images no longer include. The `setup-dart-sass-selftest.yml` workflow runs the action on Linux, macOS and Windows for every pull request that changes it, with `unzip` stubbed out.
+
 ## Reusable workflows
 
 ### `test.yml`
