@@ -1,0 +1,43 @@
+name: Setup Dart Sass
+description: Install a pinned Dart Sass release and put it on PATH for later steps.
+inputs:
+  version:
+    description: Dart Sass release to install, without a leading v.
+    default: "1.98.0"
+runs:
+  using: composite
+  steps:
+    - name: Install Dart Sass
+      shell: bash
+      env:
+        DART_SASS_VERSION: ${{ inputs.version }}
+      run: |
+        base="https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/dart-sass-${DART_SASS_VERSION}"
+        if [ "$RUNNER_OS" == "Linux" ]; then
+          curl -fsSL --retry 3 "${base}-linux-x64.tar.gz" | tar -xz -C "$HOME"
+          echo "$HOME/dart-sass" >> "$GITHUB_PATH"
+        elif [ "$RUNNER_OS" == "macOS" ]; then
+          if [ "$(uname -m)" == "arm64" ]; then
+            sass_arch=macos-arm64
+          else
+            sass_arch=macos-x64
+          fi
+          curl -fsSL --retry 3 "${base}-${sass_arch}.tar.gz" | tar -xz -C "$HOME"
+          echo "$HOME/dart-sass" >> "$GITHUB_PATH"
+        elif [ "$RUNNER_OS" == "Windows" ]; then
+          sass_arch=x64
+          if [ "$RUNNER_ARCH" = "ARM64" ]; then
+            sass_arch=arm64
+          fi
+          sass_dir=$(mktemp -d)
+          curl -fsSL --retry 3 "${base}-windows-${sass_arch}.zip" -o "$sass_dir/dart-sass.zip"
+          # Not unzip: newer windows-latest images no longer ship it. Not the bare `tar` either:
+          # Git Bash resolves that to GNU tar, which cannot read zip archives. The bsdtar that
+          # Windows itself ships in System32 can, and is present on every Windows runner.
+          "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$sass_dir/dart-sass.zip")" \
+            -C "$(cygpath -w "$sass_dir")"
+          cygpath -w "$sass_dir/dart-sass" >> "$GITHUB_PATH"
+        else
+          echo "::error::Unsupported runner OS for Dart Sass: $RUNNER_OS"
+          exit 1
+        fi
